@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src https: data:;" />
+  <title>抖音链接解析下载（无水印）</title>
+  <style>
+    :root {
+      --bg: #161823;
+      --card: #1f2230;
+      --card-2: #272b3b;
+      --border: #32374a;
+      --text: #f1f2f5;
+      --muted: #9aa0b4;
+      --accent: #fe2c55;
+      --accent-hover: #e52349;
+      --ok: #25f4a8;
+      --warn: #ffb020;
+      --err: #ff5c72;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .app {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      padding: 16px;
+      gap: 12px;
+    }
+    .header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+    .header .tag {
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+    }
+    textarea {
+      width: 100%;
+      min-height: 76px;
+      resize: vertical;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+    textarea:focus { border-color: var(--accent); }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .controls {
+      margin-top: 10px;
+      justify-content: space-between;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover:not(:disabled) { background: #313649; border-color: #464d68; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn-sm { padding: 4px 9px; font-size: 11px; }
+    .mode-select {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .mode-select label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+    .status {
+      font-size: 12px;
+      color: var(--muted);
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .status.error { color: var(--err); border-color: rgba(255,92,114,0.45); background: rgba(255,92,114,0.08); }
+    .status.ok { color: var(--ok); border-color: rgba(37,244,168,0.35); background: rgba(37,244,168,0.06); }
+    .preview-top {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .cover {
+      width: 96px;
+      height: 128px;
+      object-fit: cover;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+    .badges { display: flex; gap: 6px; flex-wrap: wrap; }
+    .badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .badge.accent { background: rgba(254,44,85,0.16); border-color: rgba(254,44,85,0.45); color: #ff8aa1; }
+    .badge.source { background: rgba(37,244,168,0.12); border-color: rgba(37,244,168,0.35); color: var(--ok); }
+    .badge.warn { background: rgba(255,176,32,0.12); border-color: rgba(255,176,32,0.35); color: var(--warn); }
+    .title {
+      font-size: 13px;
+      font-weight: 500;
+      word-break: break-word;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .sub { font-size: 12px; color: var(--muted); }
+    .actions { margin-top: 12px; gap: 8px; }
+    .progress-wrap {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .progress-bar {
+      width: 100%;
+      height: 7px;
+      background: var(--bg);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.15s linear;
+    }
+    .progress-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--muted);
+      gap: 8px;
+    }
+    .history-title {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 140px;
+      overflow-y: auto;
+    }
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 7px;
+      background: var(--bg);
+      border: 1px solid transparent;
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--text);
+      text-align: left;
+      width: 100%;
+    }
+    .history-item:hover { border-color: var(--border); background: var(--card-2); }
+    .history-item .h-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .history-item .h-src { font-size: 10px; color: var(--muted); flex-shrink: 0; }
+    .footer {
+      margin-top: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: var(--radius);
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .footer .dir-text {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <h1>抖音链接解析下载（无水印）</h1>
+      <span class="tag">L1 直解 + L2 会话兜底</span>
+    </div>
+
+    <div class="card">
+      <textarea id="inputText" placeholder="粘贴抖音分享口令、v.douyin.com 短链、视频/图集链接或作品 ID…"></textarea>
+      <div class="row controls">
+        <div class="row">
+          <button id="btnPaste" class="btn">粘贴并解析</button>
+          <button id="btnCurrent" class="btn">读取当前播放</button>
+        </div>
+        <button id="btnParse" class="btn btn-primary">解析</button>
+      </div>
+      <div class="mode-select">
+        <label><input type="radio" name="parseMode" value="auto" checked /> 自动 (L1 免登录 → L2 会话兜底)</label>
+        <label><input type="radio" name="parseMode" value="l2" /> 强制 L2 会话解析</label>
+      </div>
+    </div>
+
+    <div id="statusBox" class="status hidden"></div>
+
+    <div id="previewCard" class="card hidden"></div>
+
+    <div id="progressCard" class="card hidden">
+      <div class="progress-wrap">
+        <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+        <div class="progress-info">
+          <span id="progressMsg">准备下载…</span>
+          <div class="row">
+            <span id="progressBytes"></span>
+            <button id="btnCancel" class="btn btn-sm">取消</button>
+            <button id="btnShowFile" class="btn btn-sm hidden">定位文件</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="historyCard" class="card hidden">
+      <div class="history-title">本次会话解析记录（点击可恢复预览）</div>
+      <div id="historyList" class="history-list"></div>
+    </div>
+
+    <div class="footer">
+      <span id="dirText" class="dir-text" title="">下载目录：加载中…</span>
+      <div class="row">
+        <button id="btnPickDir" class="btn btn-sm">更改目录</button>
+        <button id="btnOpenDir" class="btn btn-sm">打开目录</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const api = window.dyParser
+      const $ = (id) => document.getElementById(id)
+
+      const inputText = $('inputText')
+      const btnPaste = $('btnPaste')
+      const btnCurrent = $('btnCurrent')
+      const btnParse = $('btnParse')
+      const statusBox = $('statusBox')
+      const previewCard = $('previewCard')
+      const progressCard = $('progressCard')
+      const progressFill = $('progressFill')
+      const progressMsg = $('progressMsg')
+      const progressBytes = $('progressBytes')
+      const btnCancel = $('btnCancel')
+      const btnShowFile = $('btnShowFile')
+      const historyCard = $('historyCard')
+      const historyList = $('historyList')
+      const dirText = $('dirText')
+      const btnPickDir = $('btnPickDir')
+      const btnOpenDir = $('btnOpenDir')
+
+      let currentItem = null
+      let lastSavedPath = ''
+      let busy = false
+      const history = []
+
+      function getMode () {
+        const checked = document.querySelector('input[name="parseMode"]:checked')
+        return checked ? checked.value : 'auto'
+      }
+
+      function setStatus (text, type = '') {
+        if (!text) {
+          statusBox.classList.add('hidden')
+          statusBox.textContent = ''
+          return
+        }
+        statusBox.textContent = text
+        statusBox.className = 'status' + (type ? ' ' + type : '')
+      }
+
+      function formatBytes (n) {
+        if (!n || n <= 0) return '0 B'
+        const units = ['B', 'KB', 'MB', 'GB']
+        let idx = 0
+        let val = n
+        while (val >= 1024 && idx < units.length - 1) {
+          val /= 1024
+          idx += 1
+        }
+        return val.toFixed(idx === 0 ? 0 : 1) + ' ' + units[idx]
+      }
+
+      function formatDuration (ms) {
+        if (!ms || ms <= 0) return ''
+        const totalSec = Math.round(ms / 1000)
+        const m = Math.floor(totalSec / 60)
+        const s = totalSec % 60
+        return `${m}:${String(s).padStart(2, '0')}`
+      }
+
+      function setBusy (flag) {
+        busy = flag
+        btnPaste.disabled = flag
+        btnCurrent.disabled = flag
+        btnParse.disabled = flag
+      }
+
+      function pushHistory (item) {
+        const idx = history.findIndex((h) => h.awemeId && h.awemeId === item.awemeId)
+        if (idx >= 0) history.splice(idx, 1)
+        history.unshift(item)
+        if (history.length > 10) history.length = 10
+        renderHistory()
+      }
+
+      function renderHistory () {
+        historyList.textContent = ''
+        if (history.length === 0) {
+          historyCard.classList.add('hidden')
+          return
+        }
+        historyCard.classList.remove('hidden')
+        for (const item of history) {
+          const btn = document.createElement('button')
+          btn.className = 'history-item'
+          const txt = document.createElement('span')
+          txt.className = 'h-text'
+          txt.textContent = (item.type === 'images' ? '[图集] ' : '[视频] ') + (item.title || item.awemeId)
+          const src = document.createElement('span')
+          src.className = 'h-src'
+          src.textContent = item.source === 'L2-session' ? 'L2' : 'L1'
+          btn.appendChild(txt)
+          btn.appendChild(src)
+          btn.addEventListener('click', () => {
+            currentItem = item
+            renderPreview(item)
+          })
+          historyList.appendChild(btn)
+        }
+      }
+
+      function makeBadge (label, cls = '') {
+        const b = document.createElement('span')
+        b.className = 'badge' + (cls ? ' ' + cls : '')
+        b.textContent = label
+        return b
+      }
+
+      function renderPreview (item) {
+        previewCard.textContent = ''
+        if (!item) {
+          previewCard.classList.add('hidden')
+          return
+        }
+        previewCard.classList.remove('hidden')
+
+        const top = document.createElement('div')
+        top.className = 'preview-top'
+
+        if (item.cover) {
+          const img = document.createElement('img')
+          img.className = 'cover'
+          img.src = item.cover
+          img.alt = '封面'
+          img.referrerPolicy = 'no-referrer'
+          top.appendChild(img)
+        }
+
+        const meta = document.createElement('div')
+        meta.className = 'meta'
+
+        const badges = document.createElement('div')
+        badges.className = 'badges'
+        if (item.type === 'images') {
+          badges.appendChild(makeBadge(`高清图集 ${item.images.length} 张`, 'accent'))
+        } else {
+          badges.appendChild(makeBadge('无水印视频', 'accent'))
+        }
+        badges.appendChild(makeBadge(item.source === 'L2-session' ? 'L2 会话' : 'L1 直解', 'source'))
+        if (item.allowDownload === false) {
+          badges.appendChild(makeBadge('原作品禁止直接保存', 'warn'))
+        }
+        meta.appendChild(badges)
+
+        const titleEl = document.createElement('div')
+        titleEl.className = 'title'
+        titleEl.textContent = item.title || '(无标题作品)'
+        meta.appendChild(titleEl)
+
+        const subParts = []
+        if (item.author && item.author.nickname) subParts.push('@' + item.author.nickname)
+        if (item.width && item.height) subParts.push(`${item.width}×${item.height}`)
+        const dur = formatDuration(item.duration)
+        if (dur) subParts.push(dur)
+        if (item.awemeId) subParts.push(`ID: ${item.awemeId}`)
+        const subEl = document.createElement('div')
+        subEl.className = 'sub'
+        subEl.textContent = subParts.join(' · ')
+        meta.appendChild(subEl)
+
+        top.appendChild(meta)
+        previewCard.appendChild(top)
+
+        const actions = document.createElement('div')
+        actions.className = 'row actions'
+
+        const primaryBtn = document.createElement('button')
+        primaryBtn.className = 'btn btn-primary'
+        primaryBtn.textContent = item.type === 'images' ? '批量下载图集' : '下载无水印视频'
+        primaryBtn.addEventListener('click', () => startDownload(item.type === 'images' ? 'images' : 'video'))
+        actions.appendChild(primaryBtn)
+
+        if (item.music && item.music.url) {
+          const audioBtn = document.createElement('button')
+          audioBtn.className = 'btn'
+          audioBtn.textContent = '下载原声'
+          audioBtn.addEventListener('click', () => startDownload('audio'))
+          actions.appendChild(audioBtn)
+        }
+
+        const copyBtn = document.createElement('button')
+        copyBtn.className = 'btn'
+        copyBtn.textContent = item.type === 'images' ? '复制首图直链' : '复制直链'
+        copyBtn.addEventListener('click', async () => {
+          const url = item.type === 'images' ? (item.images[0]?.url || '') : (item.videoUrl || '')
+          if (!url) return setStatus('没有可复制的直链', 'error')
+          try {
+            await navigator.clipboard.writeText(url)
+            setStatus('已复制直链到剪贴板', 'ok')
+          } catch {
+            setStatus('复制失败，请手动查看解析结果', 'error')
+          }
+        })
+        actions.appendChild(copyBtn)
+
+        if (item.canonicalUrl) {
+          const openBtn = document.createElement('button')
+          openBtn.className = 'btn'
+          openBtn.textContent = '在主窗口打开'
+          openBtn.addEventListener('click', () => api.openInApp(item.canonicalUrl))
+          actions.appendChild(openBtn)
+        }
+
+        previewCard.appendChild(actions)
+      }
+
+      async function doParse (raw) {
+        if (busy) return
+        const text = String(raw ?? inputText.value).trim()
+        if (!text) return setStatus('请先输入抖音分享链接或口令', 'error')
+        inputText.value = text
+        setBusy(true)
+        setStatus(getMode() === 'l2' ? '正在通过 L2 客户端会话解析…' : '正在解析（先尝试 L1 免登录，失败自动切换 L2 会话）…')
+        try {
+          const item = await api.parse(text, getMode())
+          currentItem = item
+          renderPreview(item)
+          pushHistory(item)
+          setStatus(`解析成功（来源：${item.source === 'L2-session' ? 'L2 会话' : 'L1 直解'}）`, 'ok')
+        } catch (err) {
+          setStatus((err && err.message) || String(err), 'error')
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      async function doPasteAndParse () {
+        if (busy) return
+        const text = (await api.readClipboard()).trim()
+        if (!text) return setStatus('剪贴板为空', 'error')
+        inputText.value = text
+        await doParse(text)
+      }
+
+      async function doParseCurrent () {
+        if (busy) return
+        setBusy(true)
+        setStatus('正在读取主窗口当前播放的作品…')
+        try {
+          const res = await api.parseCurrent()
+          currentItem = res.item
+          inputText.value = res.item.canonicalUrl || res.target.awemeId
+          renderPreview(res.item)
+          pushHistory(res.item)
+          setStatus(`已解析当前播放作品（来源：${res.item.source === 'L2-session' ? 'L2 会话' : 'L1 直解'}）`, 'ok')
+        } catch (err) {
+          setStatus((err && err.message) || String(err), 'error')
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      async function startDownload (targetType) {
+        if (!currentItem) return
+        lastSavedPath = ''
+        btnShowFile.classList.add('hidden')
+        btnCancel.classList.remove('hidden')
+        progressCard.classList.remove('hidden')
+        progressFill.style.width = '0%'
+        progressMsg.textContent = '正在准备下载…'
+        progressBytes.textContent = ''
+        try {
+          const res = await api.download(currentItem, targetType)
+          if (res && res.ok && res.savePath) {
+            lastSavedPath = res.savePath
+            btnShowFile.classList.remove('hidden')
+            btnCancel.classList.add('hidden')
+          }
+        } catch (err) {
+          btnCancel.classList.add('hidden')
+          progressMsg.textContent = '下载异常：' + ((err && err.message) || String(err))
+          setStatus((err && err.message) || String(err), 'error')
+        }
+      }
+
+      function updateDir (dir) {
+        dirText.textContent = '下载目录：' + (dir || '未设置')
+        dirText.title = dir || ''
+      }
+
+      api.onProgress((p) => {
+        progressCard.classList.remove('hidden')
+        const pct = Math.max(0, Math.min(100, Number(p.percent) || 0))
+        progressFill.style.width = pct + '%'
+        progressMsg.textContent = p.message || p.state
+        if (p.totalBytes > 0 && p.totalBytes < 1000 && p.receivedBytes <= p.totalBytes && currentItem && currentItem.type === 'images') {
+          progressBytes.textContent = `${p.receivedBytes}/${p.totalBytes}`
+        } else if (p.receivedBytes > 0 || p.totalBytes > 0) {
+          progressBytes.textContent = p.totalBytes > 0
+            ? `${formatBytes(p.receivedBytes)} / ${formatBytes(p.totalBytes)} (${pct}%)`
+            : formatBytes(p.receivedBytes)
+        } else {
+          progressBytes.textContent = ''
+        }
+
+        if (p.state === 'completed') {
+          btnCancel.classList.add('hidden')
+          if (p.savePath) {
+            lastSavedPath = p.savePath
+            btnShowFile.classList.remove('hidden')
+          }
+          setStatus(p.message || '下载完成', 'ok')
+        } else if (p.state === 'cancelled') {
+          btnCancel.classList.add('hidden')
+          setStatus(p.message || '已取消下载')
+        } else if (p.state === 'failed') {
+          btnCancel.classList.add('hidden')
+          setStatus(p.message || '下载失败', 'error')
+        }
+      })
+
+      api.onTrigger((type) => {
+        if (type === 'current') {
+          doParseCurrent()
+        } else if (type === 'clipboard') {
+          api.readClipboard().then((t) => {
+            const trimmed = (t || '').trim()
+            if (/douyin\.com|iesdouyin\.com/i.test(trimmed)) {
+              inputText.value = trimmed
+              doParse(trimmed)
+            }
+          })
+        }
+      })
+
+      btnPaste.addEventListener('click', doPasteAndParse)
+      btnCurrent.addEventListener('click', doParseCurrent)
+      btnParse.addEventListener('click', () => doParse())
+      btnCancel.addEventListener('click', () => api.cancel())
+      btnShowFile.addEventListener('click', () => lastSavedPath && api.showFile(lastSavedPath))
+      btnPickDir.addEventListener('click', async () => {
+        const res = await api.pickDir()
+        if (res && res.downloadDir) updateDir(res.downloadDir)
+        if (res && !res.ok && !res.canceled) setStatus('目录不可写：' + (res.error || ''), 'error')
+      })
+      btnOpenDir.addEventListener('click', () => api.openDir())
+
+      inputText.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault()
+          doParse()
+        }
+      })
+
+      api.getState().then((s) => updateDir(s && s.downloadDir)).catch(() => {})
+    })()
+  </script>
+</body>
+</html>

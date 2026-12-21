@@ -1,0 +1,6 @@
+.codegraph/
+node_modules/
+*.log
+*.dy-part
+*.part
+.DS_Store

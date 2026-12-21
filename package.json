@@ -1,0 +1,30 @@
+{
+  "name": "douyin-linux-parser-patch",
+  "version": "0.1.0",
+  "private": true,
+  "description": "纯 Electron 原生、零依赖的抖音 for Linux（com.douyin.otohime）链接解析与无水印下载补丁",
+  "license": "MIT",
+  "author": "hshandsome0606",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hshandsome0606/douyin-linux-parser-patch.git"
+  },
+  "homepage": "https://github.com/hshandsome0606/douyin-linux-parser-patch#readme",
+  "keywords": [
+    "douyin",
+    "linux",
+    "electron",
+    "com.douyin.otohime",
+    "hokeshi",
+    "patch"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "parse": "node scripts/cli-parse.js",
+    "install-patch": "bash scripts/install.sh",
+    "uninstall-patch": "bash scripts/uninstall.sh"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
